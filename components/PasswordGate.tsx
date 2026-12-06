@@ -139,7 +139,7 @@ export function PasswordForm({ onAttempt, onCancel }: PasswordFormProps) {
   return (
     <form onSubmit={submit} className="password-form">
       <input
-        type="text"
+        type="password"
         autoComplete="off"
         autoFocus
         placeholder="Password"
