@@ -1,3 +1,5 @@
-Replaces SNES button glyphs with XBOX button glyphs.
+Replaces Nintendo button glyphs with XBOX button glyphs, changing how they appear in dialogue and menus.
+
+'A' will swap places with 'B', and 'X' will swap places with 'Y'. 
 
 Credit: Khaos

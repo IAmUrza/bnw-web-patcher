@@ -1,3 +1,3 @@
-Replaces SNES button glyphs with PlayStation button glyphs.
+Replaces Nintendo button glyphs with PlayStation button glyphs, changing how they appear in dialogue and menus.
 
 Credit: Khaos
