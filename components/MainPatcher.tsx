@@ -443,7 +443,7 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
           })
         );
 
-        console.log(`Loaded ${Object.keys(variants).length} Diary variant patches`);
+        console.log(`Loaded ${Object.keys(variants).length} Diary variant patches:`, Object.keys(variants));
         setDiaryVariants(variants);
       } catch (err) {
         // Not fatal on its own; generatePatchedRom throws if a selected
@@ -602,6 +602,7 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
     const diarySelected = selectedOptionals.some(p =>
       EXCLUSIVE_GROUPS[p.name]?.includes('DIARY')
     );
+    console.log(`Diary selected: ${diarySelected}; selection order:`, selectedOptionals.map(p => p.name));
     const patchesToApply = selectedOptionals.map(p => {
       if (!diarySelected || !DIARY_VARIANT_PATCHES.includes(p.name)) return p;
       const variant = diaryVariants[p.name];
@@ -610,7 +611,11 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
           `The Diary version of "${p.name}" could not be found. Try refreshing the page.`
         );
       }
-      console.log(`Using Diary variant of: ${p.name}`);
+      console.log(
+        `Using Diary variant of: ${p.name} — ` +
+        `base ${p.data.length} bytes (CRC32 ${computeCRC32(p.data)}), ` +
+        `Diary ${variant.length} bytes (CRC32 ${computeCRC32(variant)})`
+      );
       return { ...p, data: variant };
     });
 
