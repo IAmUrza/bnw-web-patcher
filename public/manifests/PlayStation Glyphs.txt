@@ -1,0 +1,3 @@
+Replaces SNES button glyphs with PlayStation button glyphs.
+
+Credit: Khaos

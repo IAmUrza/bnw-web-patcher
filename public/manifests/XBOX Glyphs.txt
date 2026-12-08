@@ -1,0 +1,3 @@
+Replaces SNES button glyphs with XBOX button glyphs.
+
+Credit: Khaos
