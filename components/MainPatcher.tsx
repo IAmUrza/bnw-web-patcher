@@ -69,6 +69,8 @@ const EXCLUSIVE_GROUPS: Record<string, string[]> = {
   "Metroid": ["TEXT"],
   "Sea of Stars": ["TEXT"],
   "Super Mario RPG": ["TEXT"],
+  "PlayStation Glyphs": ["GLYPHS"],
+  "XBOX Glyphs": ["GLYPHS"],
 };
 
 // Tags a patch needs before it can be selected. A tag counts as provided
@@ -88,6 +90,16 @@ const PATCH_REQUIRES: Record<string, string[]> = {
   "Sea of Stars": ["DIARY"],
   "Super Mario RPG": ["DIARY"],
 };
+
+// Patches that ship in two builds: the one in their category zip (no
+// Diary) and one in DIARY_VARIANTS_ZIP (Diary). The player sees a single
+// box; generatePatchedRom swaps in the Diary build when a patch carrying
+// the DIARY tag is selected. The Diary build must have the same filename.
+const DIARY_VARIANTS_ZIP = '/PeripheralsDiary.zip';
+const DIARY_VARIANT_PATCHES: string[] = [
+  "PlayStation Glyphs",
+  "XBOX Glyphs",
+];
 
 
 // Links revealed under a patch once it is selected. MSU-1 soundtrack
@@ -200,6 +212,8 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
   const [error, setError] = useState<string | null>(null);
   const [loadingPatches, setLoadingPatches] = useState(true);
   const [selectedOptionalPatches, setSelectedOptionalPatches] = useState<string[]>([]);
+  // Diary builds of DIARY_VARIANT_PATCHES, keyed by patch name.
+  const [diaryVariants, setDiaryVariants] = useState<Record<string, Uint8Array>>({});
 
   // Optional patches by category
   const optionalPatchesConfig = useMemo(() => ({
@@ -243,7 +257,6 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
         id: 'accessibility',
         // Display order. Rearrange these lines to reorder the boxes.
         order: [
-		  "Multitap Support",
           "Blitz and Bushido Menus",
           "Forgiving Slots",
           "Slots Menu",
@@ -367,6 +380,24 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
         manifestPath: (patchName: string) => `/manifests/${patchName}.txt`
       },
       {
+        id: 'peripherals',
+        // Display order. Rearrange these lines to reorder the boxes.
+        order: [
+          "Multitap Support",
+          "PlayStation Glyphs",
+          "XBOX Glyphs"
+        ],
+        title: 'Peripherals',
+        description: 'Multitap support and alternative controller glyphs.',
+        // true so Multitap can combine with a glyph set; the two glyph
+        // patches exclude each other through the GLYPHS tag instead.
+        allowMultiple: true,
+        zipFile: 'Peripherals.zip',
+        defaultChoice: '',
+        hasManifest: true,
+        manifestPath: (patchName: string) => `/manifests/${patchName}.txt`
+      },
+      {
         id: 'music',
         // Display order. Rearrange these lines to reorder the boxes.
         order: [
@@ -392,6 +423,37 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
 
   // name of the core romhack patches' zip
   const corePatches = '/FF6BNW.zip'
+
+  useEffect(() => {
+    // Loads the Diary builds of DIARY_VARIANT_PATCHES. Kept out of the
+    // category zip so they don't show up as extra option boxes.
+    const loadDiaryVariants = async () => {
+      try {
+        const response = await fetch(DIARY_VARIANTS_ZIP);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const zip = await JSZip.loadAsync(await response.arrayBuffer());
+        const variants: Record<string, Uint8Array> = {};
+
+        await Promise.all(
+          Object.values(zip.files).map(async (file) => {
+            if (file.dir || !file.name.toLowerCase().endsWith('.ips')) return;
+            const originalName = file.name.split('/').pop() || file.name;
+            const name = originalName.replace(/\.ips$/i, ''); // case kept: matches option names
+            variants[name] = new Uint8Array(await file.async('arraybuffer'));
+          })
+        );
+
+        console.log(`Loaded ${Object.keys(variants).length} Diary variant patches`);
+        setDiaryVariants(variants);
+      } catch (err) {
+        // Not fatal on its own; generatePatchedRom throws if a selected
+        // patch needs a variant that isn't here.
+        console.error('Failed to load Diary variant patches:', err);
+      }
+    };
+
+    loadDiaryVariants();
+  }, []);
 
   useEffect(() => {
     // Loads main patches
@@ -535,10 +597,27 @@ export default function MainPatcher({ onHellModeChange }: MainPatcherProps) {
       patchedRom = resized;
     }
 
+    // Swap in the Diary build of any patch that has one. Same position in
+    // the list, so apply order is unchanged.
+    const diarySelected = selectedOptionals.some(p =>
+      EXCLUSIVE_GROUPS[p.name]?.includes('DIARY')
+    );
+    const patchesToApply = selectedOptionals.map(p => {
+      if (!diarySelected || !DIARY_VARIANT_PATCHES.includes(p.name)) return p;
+      const variant = diaryVariants[p.name];
+      if (!variant) {
+        throw new Error(
+          `The Diary version of "${p.name}" could not be found. Try refreshing the page.`
+        );
+      }
+      console.log(`Using Diary variant of: ${p.name}`);
+      return { ...p, data: variant };
+    });
+
     // Applies main patch
     patchedRom = applyIPS(patchedRom, romState.matchingPatch.data as Uint8Array);
     console.log(`Applied main patch: ${romState.matchingPatch.originalName}`);
-    for (const optionalPatch of selectedOptionals) {
+    for (const optionalPatch of patchesToApply) {
       console.log(`Applying optional patch: ${optionalPatch.name}`);
       patchedRom = applyIPS(patchedRom, optionalPatch.data);
     }
